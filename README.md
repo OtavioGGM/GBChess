@@ -40,6 +40,7 @@ Feito no **GameMaker** (GML), com exportação para **HTML5** para rodar direto 
 - En passant
 - Escolha da peça na promoção (hoje é sempre dama)
 - Empate por repetição, regra dos 50 lances e material insuficiente
+- Rotação do tabuleiro no modo PvP
 - CPU (jogar contra o computador)
 - Música, sons, temas visuais, efeito CRT e animações
 
