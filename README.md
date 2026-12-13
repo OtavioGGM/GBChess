@@ -2,10 +2,10 @@
 
 Um jogo de xadrez simples com visual inspirado no **Game Boy clássico**, feito no **GameMaker** (GML) e exportado para **HTML5** para rodar direto no navegador.
 
-**[▶ Jogar no navegador](https://otavioggm.github.io/GBChess/)** · funciona também no celular
+**[▶ Jogar no navegador](https://otavioggm.github.io/GBChess/)** · Suporte mobile
 
 <p align="center">
-   <img width="320" height="288" alt="gif_gbchess" src="https://github.com/user-attachments/assets/9c4b0b6d-39a9-4bfa-883c-d4e4d3e0cd90" />
+   <img width="298" height="267" alt="gif3_GBChess" src="https://github.com/user-attachments/assets/8401478c-4696-4946-a002-6c93d989f7f4" />
 </p>
 
 ---
