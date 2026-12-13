@@ -4,6 +4,8 @@ Um jogo de xadrez simples com visual inspirado no **Game Boy clássico**, feito 
 
 **[▶ Jogar no navegador](https://otavioggm.github.io/GBChess/)** · funciona também no celular
 
+<img width="708" height="636" alt="gif_gbchess" src="https://github.com/user-attachments/assets/9c4b0b6d-39a9-4bfa-883c-d4e4d3e0cd90" />
+
 ---
 
 ## Sobre o projeto
