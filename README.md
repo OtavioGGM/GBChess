@@ -12,7 +12,7 @@ Um jogo de xadrez simples com visual inspirado no **Game Boy clássico**, feito 
 
 ## Sobre o projeto
 
-O GBChess é um **desafio de aprendizado**: construir um jogo de xadrez completo em apenas **3 sessões de 1 hora cada**, sem experiência prévia em GameMaker/GML. O foco não é produzir um jogo completo, e sim aprender fazendo: tabuleiro, regras, interface, um adversário de computador e a publicação na web, tudo dentro de um curto período de tempo.
+O GBChess é um **desafio de aprendizado**: construir um jogo de xadrez completo em apenas **3 sessões de 1 hora cada**, com quase nenhuma experiência prévia em GameMaker/GML. O foco não é produzir um jogo completo, e sim aprender fazendo: tabuleiro, regras, interface, um adversário de computador e a publicação na web, tudo dentro de um curto período de tempo.
 O desafio foi concluído. O jogo é **jogável do início ao fim** (dois jogadores ou contra a CPU), com as regras principais do xadrez implementadas, e tem **margem para crescer**: uma versão futura, o **GBChess+**, poderia ser a versão finalizada do jogo (veja [Roadmap](#roadmap-gbchess)).
 
 | | |
