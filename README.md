@@ -7,6 +7,7 @@ Um jogo de xadrez simples com visual inspirado no **Game Boy clássico**, feito 
 <p align="center">
    <img width="320" height="288" alt="gif_gbchess" src="https://github.com/user-attachments/assets/9c4b0b6d-39a9-4bfa-883c-d4e4d3e0cd90" />
 </p>
+
 ---
 
 ## Sobre o projeto
