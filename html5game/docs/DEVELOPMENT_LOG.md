@@ -91,6 +91,42 @@ Registro do que foi feito em cada sessão. **Adicione uma nova seção ao fim de
 
 ---
 
-## Sessão 3
+## Sessão 3 (1h, só funcionalidade) — 2026-12-13
 
-_(a preencher)_
+**Objetivo da sessão:** última sessão. Empate por material, CPU, menu, temas, rotação do tabuleiro e botões de reiniciar/voltar ao menu. Conferir, exportar e documentar ficaram **fora** dos 60 min (decisão do autor).
+
+### Ordem do que foi feito
+
+1. **Empate por material insuficiente.** Script `scr_material_insuficiente` (só reis, ou reis + um bispo/cavalo). `finaliza_lance` define `estado = 5`; caixa "EMPATE"; um clique reinicia.
+2. **Refatoração:** o bloco "executa o lance" do Etapa virou a função de instância `executa_lance(r0, c0, r1, c1, auto_dama)`, usada pelo jogador e pela CPU. Sem mudar o comportamento.
+3. **CPU de 1 nível** (`cpu_joga`, `cpu_material`): joga de pretas; nota = saldo de material, menos o valor da peça movida se ficar atacada, mais aleatoriedade. Espera de 30 quadros antes de jogar.
+4. **Incentivo a mate:** a primeira versão não achava mate (lances quase aleatórios). Passou a dar +1000 para xeque-mate em 1 e +0,4 para xeque.
+5. **Ordem de prioridades** (sugestão do autor, ajustada): mate > empate se estiver perdendo > promoção/captura (já no material) > xeque > roque. Empate quando está ganhando é penalizado (−500). Captura **não** ficou abaixo de xeque/roque, para a CPU não ignorar uma dama de graça.
+6. **Menu:** variável `tela` (0 título, 1 modo, 2 jogo, 3 temas). Botões 2 JOGADORES / VS CPU / TEMAS. `novo_jogo()` substituiu `game_restart()`, mantendo modo e tema.
+7. **Ajustes visuais (pedido do autor):** o `spr_tiles` tem textura, então tudo que o usava ficava texturizado. Novo sprite `spr_pixel` (branco liso) e função `solido()`. Indicador de turno virou bloco sólido claro/escuro. Menu com fundo escuro, logo em sprite (`spr_logo`), botões sólidos claros com hover invertido e caixa escura em volta de "INICIAR" (hover também invertido).
+8. **Botões R e M** na margem direita da partida (reiniciar e voltar ao menu).
+9. **Temas:** `aplica_tema()` tinge sprites (`image_blend`) e calcula `gb_claro`, `gb_escuro`, `gb_texto`, `cor_escura`. Três temas (Clássico, Âmbar, Noite). Primeiro como botão T na partida; depois, a pedido do autor, movido para o menu: TEMAS → lista com nomes + VOLTAR.
+10. **Rotação do tabuleiro** no modo 2 jogadores (`vir`): gira 180° na vez das pretas, só no desenho e na conversão do clique.
+
+### Decisões importantes
+
+- Menu e temas dentro do `obj_game`, sem salas novas.
+- Tema por tingimento, sem shader (compatível com HTML5, mas limitado).
+- `board` nunca é invertido; a rotação é só visual.
+- CPU simples e barata: 1 nível. Ideias para um modo difícil foram **anotadas**, não implementadas (`CODE_REFERENCE.md`, seção 14).
+- Texto da vez **não** foi feito: as margens (8 px) são menores que a fonte. Fica só o bloco sólido.
+
+### Problemas encontrados
+
+| Problema | Situação |
+|---|---|
+| CPU não achava xeque-mate (escolhia entre lances de material parecido) | Resolvido com +1000 para mate em 1 e +0,4 para xeque |
+| Hover dos botões do menu não mudava nada | Causa: a cor de hover estava escrita direto como `(155, 188, 15)`, que ficou igual a `gb_claro` quando o autor mudou a paleta. Resolvido invertendo as cores (fundo escuro / texto claro) |
+| Texturas do tile apareciam em blocos de cor | Resolvido com `spr_pixel` + `solido()` |
+| Bug do `vez_cpu` (se fosse sem teste de `estado`, o clique de reiniciar após mate das brancas seria bloqueado) | Evitado: `vez_cpu` só vale com `estado` 0 ou 1 |
+
+### Estado ao fim da sessão
+
+- **Funciona (confirmado pelo autor, passo a passo):** empate por material, `executa_lance`, CPU (com preferência por mate e regras de empate), menu (título, modo, temas, voltar), botões R/M, 3 temas, rotação no modo 2 jogadores, indicador de turno sólido.
+- **Não conferido nesta sessão (fora do tempo):** novo export HTML5, teste no celular, publicação no GitHub Pages e regressão completa do checklist do `TODO.md`. Fazer antes de publicar.
+- **Não implementado:** empate por repetição e por 50 lances, música e sons, CRT, animações, texto da vez, CPU de pretas/brancas à escolha, níveis de dificuldade, modo difícil (ideias em `CODE_REFERENCE.md`, seção 14).

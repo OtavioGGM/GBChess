@@ -1,16 +1,17 @@
 # CODE_REFERENCE
 
-Código GML completo do estado atual (**fim da Sessão 2**), com explicação. Com este arquivo e a lista de assets de `ARCHITECTURE.md` é possível recriar o projeto do zero.
+Código GML completo do estado atual (**fim da Sessão 3 (versão final)**), com explicação. Com este arquivo e a lista de assets de `ARCHITECTURE.md` é possível recriar o projeto do zero.
 
 Convenções: peças em letras (minúscula = branca, MAIÚSCULA = preta, `""` = vazia). `board[linha][coluna]`, linha 0 no topo. Detalhes em `ARCHITECTURE.md`.
 
-**Regra de ouro do HTML5:** não use `draw_rectangle` para bordas ou quadrados de 1 px (no navegador do autor ele não pintou `x2`/`y2`; a causa exata não foi investigada). Use `retang()` e `contorno()` definidos no Criar.
+**Regra de ouro do HTML5:** não use `draw_rectangle` para bordas ou quadrados de 1 px (no navegador do autor ele não pintou `x2`/`y2`; a causa exata não foi investigada). Use `retang()` e `contorno()` definidos no Criar (borda) ou `solido()` (cor sólida lisa, usa o `spr_pixel`).
 
 ---
 
+
 ## 1. `obj_game`: evento Criar
 
-A ordem importa: tudo abaixo do tabuleiro usa `board`, `ep_r`, `mexeu` etc., então as funções ficam **no final**.
+A ordem importa: `novo_jogo()` precisa ser a **última linha**, porque usa tudo que vem antes. O bloco de temas (`aplica_tema`) precisa vir antes de qualquer função que use `gb_claro`, `gb_escuro`, `gb_texto` ou `cor_escura`.
 
 ```gml
 // Pixels nítidos (sem suavização)
@@ -24,45 +25,105 @@ oy = 8;
 // Ordem dos quadros do spr_pieces (brancas minúsculas, depois pretas maiúsculas)
 letras = "pnbrqkPNBRQK";
 
-// Tabuleiro: 8 linhas, cada uma com 8 casas vazias ("")
-board = array_create(8);
-for (var r = 0; r < 8; r++) {
-    board[r] = array_create(8, "");
-}
+// ===== TEMAS =====
+// Cada tema é uma cor que tinge (multiplica) os sprites. O primeiro (branco) é o Clássico
+tema = 0;
+temas_blend = [
+    c_white,                       // 0 Clássico
+    make_color_rgb(255, 150, 255), // 1 Âmbar
+    make_color_rgb(150, 150, 150)  // 2 Noite
+];
 
-// Fileira de trás (pretas): torre, cavalo, bispo, dama, rei, bispo, cavalo, torre
-var fundo = ["R", "N", "B", "Q", "K", "B", "N", "R"];
+// Recalcula todas as cores a partir do tema atual
+aplica_tema = function() {
+    tema_blend = temas_blend[tema];
+    var br = color_get_red(tema_blend);
+    var bg = color_get_green(tema_blend);
+    var bb = color_get_blue(tema_blend);
 
-for (var c = 0; c < 8; c++) {
-    board[0][c] = fundo[c];                  // pretas, fileira de trás
-    board[1][c] = "P";                       // peões pretos
-    board[6][c] = "p";                       // peões brancos
-    board[7][c] = string_lower(fundo[c]);    // brancas, fileira de trás
-}
+    // Cores sólidas = cor do tile tingida
+    gb_claro = make_color_rgb(round(155 * br / 255), round(188 * bg / 255), round(15 * bb / 255));
+    gb_escuro = make_color_rgb(round(48 * br / 255), round(98 * bg / 255), round(48 * bb / 255));
+    gb_texto = make_color_rgb(round(15 * br / 255), round(56 * bg / 255), round(15 * bb / 255));
 
-// Casa selecionada (-1 = nenhuma)
-sel_r = -1;
-sel_c = -1;
+    // Cor das bordas (retang/contorno), multiplicada pelo quadro escuro #306230 do spr_tiles
+    cor_escura = make_color_rgb(min(255, round(15 * br / 48)), min(255, round(56 * bg / 98)), min(255, round(15 * bb / 48)));
+};
+aplica_tema();
 
-// De quem é a vez (brancas começam)
-turno_branco = true;
+// Menu: 0 = título, 1 = escolha do modo, 2 = jogo, 3 = lista de temas
+tela = 0;
+modo_cpu = false;     // false = 2 jogadores, true = CPU (joga de pretas)
+cpu_espera = 30;      // quadros de espera antes da CPU jogar
 
-// Estado: 0 = normal, 1 = xeque, 2 = xeque-mate, 3 = afogamento, 4 = aguardando promoção
-estado = 0;
+// Botões da tela de modo: [x1, y1, x2, y2] inclusivos. 0 = 2 jogadores, 1 = CPU, 2 = temas
+btn = [
+    [32, 54, 127, 71],
+    [32, 77, 127, 94],
+    [32, 100, 127, 117]
+];
 
-// Casa do rei em xeque (-1 = nenhum)
-rei_r = -1;
-rei_c = -1;
+// Tela de temas: um botão por tema + voltar
+btn_tema = [
+    [32, 54, 127, 69],
+    [32, 73, 127, 88],
+    [32, 92, 127, 107]
+];
+btn_voltar = [32, 116, 127, 131];
+temas_nome = ["CLASSICO", "AMBAR", "NOITE"];
 
-// Casa alvo de en passant (-1 = nenhuma)
-ep_r = -1;
-ep_c = -1;
+// Botões da partida (margem direita): 0 = reiniciar, 1 = voltar ao menu
+btn_jogo = [
+    [146, 8, 157, 19],
+    [146, 22, 157, 33]
+];
 
-// Promoção: casa do peão aguardando escolha (-1 = nenhuma)
-promo_r = -1;
-promo_c = -1;
+// true se o mouse está dentro do botão b
+mouse_em = function(_b) {
+    return (mouse_x >= _b[0] && mouse_x <= _b[2] && mouse_y >= _b[1] && mouse_y <= _b[3]);
+};
 
-// Fecha o lance: troca o turno e verifica xeque / mate / afogamento
+// Bloco de COR SÓLIDA com pixels exatos (x2 e y2 INCLUSOS). Usa o spr_pixel (branco liso)
+solido = function(_x1, _y1, _x2, _y2, _cor) {
+    draw_sprite_ext(spr_pixel, 0, _x1, _y1, (_x2 - _x1 + 1) / 16, (_y2 - _y1 + 1) / 16, 0, _cor, 1);
+};
+
+// Zera a partida (tabuleiro, turno, estado...) sem reiniciar o jogo
+novo_jogo = function() {
+    board = array_create(8);
+    for (var r = 0; r < 8; r++) {
+        board[r] = array_create(8, "");
+    }
+
+    var fundo = ["R", "N", "B", "Q", "K", "B", "N", "R"];
+    for (var c = 0; c < 8; c++) {
+        board[0][c] = fundo[c];
+        board[1][c] = "P";
+        board[6][c] = "p";
+        board[7][c] = string_lower(fundo[c]);
+    }
+
+    sel_r = -1;
+    sel_c = -1;
+    turno_branco = true;
+    estado = 0;     // 0 normal, 1 xeque, 2 mate, 3 afogamento, 4 promoção, 5 empate (material)
+    rei_r = -1;
+    rei_c = -1;
+    ep_r = -1;
+    ep_c = -1;
+    promo_r = -1;
+    promo_c = -1;
+
+    mexeu = array_create(8);
+    for (var r2 = 0; r2 < 8; r2++) {
+        mexeu[r2] = array_create(8, false);
+    }
+
+    marcas = array_create(64, 0);
+    cpu_espera = 30;
+};
+
+// Fecha o lance: troca o turno e verifica xeque / mate / afogamento / empate
 finaliza_lance = function() {
     turno_branco = !turno_branco;
     sel_r = -1;
@@ -85,18 +146,16 @@ finaliza_lance = function() {
     } else {
         estado = em_x ? 2 : 3;
     }
+
+    // Empate por material insuficiente
+    if (scr_material_insuficiente(board)) {
+        estado = 5;
+        rei_r = -1;
+        rei_c = -1;
+    }
 };
 
-// Marca das casas onde alguma peça já saiu/chegou (para o roque)
-mexeu = array_create(8);
-for (var r = 0; r < 8; r++) {
-    mexeu[r] = array_create(8, false);
-}
-
-// Cor que, multiplicada pelo quadro escuro do spr_tiles (#306230), resulta em #0F380F
-cor_escura = make_color_rgb(80, 145, 80);
-
-// Retângulo preenchido com pixels exatos (x2 e y2 INCLUSOS)
+// Retângulo com a cor das bordas, pixels exatos (x2 e y2 INCLUSOS). Estica o quadro escuro do spr_tiles
 retang = function(_x1, _y1, _x2, _y2, _cor) {
     draw_sprite_ext(spr_tiles, 1, _x1, _y1, (_x2 - _x1 + 1) / 16, (_y2 - _y1 + 1) / 16, 0, _cor, 1);
 };
@@ -110,8 +169,6 @@ contorno = function(_x1, _y1, _x2, _y2) {
 };
 
 // Marcas das casas possíveis: 0 = nada, 1 = lance, 2 = captura (índice = r * 8 + c)
-marcas = array_create(64, 0);
-
 calcula_marcas = function() {
     for (var i = 0; i < 64; i++) marcas[i] = 0;
     if (sel_r == -1) exit;
@@ -136,22 +193,264 @@ calcula_marcas = function() {
         }
     }
 };
+
+// Executa um lance JÁ VALIDADO (normal, roque, en passant, promoção)
+// _auto_dama = true: promove para dama sem abrir a caixa de escolha (usado pela CPU)
+executa_lance = function(_r0, _c0, _r1, _c1, _auto_dama = false) {
+    var origem = board[_r0][_c0];
+    var destino = board[_r1][_c1];
+
+    // Roque: rei anda 2 colunas na mesma linha
+    if (string_lower(origem) == "k" && _r0 == _r1 && abs(_c1 - _c0) == 2) {
+        var lado = sign(_c1 - _c0);
+        var col_torre = (lado == 1) ? 7 : 0;
+
+        board[_r1][_c1] = origem;
+        board[_r0][_c0] = "";
+        board[_r1][_c0 + lado] = board[_r1][col_torre];
+        board[_r1][col_torre] = "";
+
+        mexeu[_r1][_c0] = true;
+        mexeu[_r1][_c1] = true;
+        mexeu[_r1][col_torre] = true;
+        mexeu[_r1][_c0 + lado] = true;
+
+        ep_r = -1;
+        ep_c = -1;
+        finaliza_lance();
+        return;
+    }
+
+    var eh_peao = (string_lower(origem) == "p");
+
+    // En passant: remove o peão capturado (antes de mover, com o destino ainda vazio)
+    if (eh_peao && _c1 != _c0 && destino == "") {
+        board[_r0][_c1] = "";
+    }
+
+    // Move a peça
+    board[_r1][_c1] = origem;
+    board[_r0][_c0] = "";
+
+    // Origem e destino passam a contar como "já movidos" (para o roque)
+    mexeu[_r0][_c0] = true;
+    mexeu[_r1][_c1] = true;
+
+    // Novo alvo de en passant (só vale para o lance seguinte)
+    ep_r = -1;
+    ep_c = -1;
+    if (eh_peao && abs(_r1 - _r0) == 2) {
+        ep_r = (_r1 + _r0) / 2;
+        ep_c = _c1;
+    }
+
+    // Promoção
+    if ((origem == "p" && _r1 == 0) || (origem == "P" && _r1 == 7)) {
+        if (_auto_dama) {
+            board[_r1][_c1] = (origem == "p") ? "q" : "Q";
+            finaliza_lance();
+        } else {
+            promo_r = _r1;
+            promo_c = _c1;
+            sel_r = -1;
+            sel_c = -1;
+            estado = 4;
+        }
+    } else {
+        finaliza_lance();
+    }
+};
+
+// Material no tabuleiro do ponto de vista das PRETAS (pretas somam, brancas subtraem)
+cpu_material = function(_b) {
+    var tab = [1, 3, 3, 5, 9, 0];   // p n b r q k
+    var soma = 0;
+    for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+            var p = _b[r][c];
+            if (p == "") continue;
+            var v = tab[string_pos(string_lower(p), "pnbrqk") - 1];
+            if (p == string_lower(p)) soma -= v; else soma += v;
+        }
+    }
+    return soma;
+};
+
+// Escolhe e executa o lance das pretas
+cpu_joga = function() {
+    var tab = [1, 3, 3, 5, 9, 0];
+    var melhor = -9999;
+    var b_r0 = -1, b_c0 = -1, b_r1 = -1, b_c1 = -1;
+
+    for (var r0 = 0; r0 < 8; r0++) {
+        for (var c0 = 0; c0 < 8; c0++) {
+            var p = board[r0][c0];
+            if (p == "" || p == string_lower(p)) continue;   // só peças pretas
+
+            for (var r1 = 0; r1 < 8; r1++) {
+                for (var c1 = 0; c1 < 8; c1++) {
+                    var ok = scr_lance_legal(board, r0, c0, r1, c1, ep_r, ep_c);
+
+                    // Roque
+                    if (!ok && string_lower(p) == "k" && r1 == r0 && abs(c1 - c0) == 2) {
+                        ok = scr_roque_ok(board, false, sign(c1 - c0), mexeu);
+                    }
+                    if (!ok) continue;
+
+                    // Cópia do tabuleiro para simular o lance
+                    var cp = array_create(8);
+                    for (var i = 0; i < 8; i++) {
+                        cp[i] = array_create(8, "");
+                        for (var j = 0; j < 8; j++) cp[i][j] = board[i][j];
+                    }
+
+                    // En passant na cópia
+                    if (p == "P" && c1 != c0 && board[r1][c1] == "") cp[r0][c1] = "";
+
+                    cp[r1][c1] = p;
+                    cp[r0][c0] = "";
+                    if (p == "P" && r1 == 7) cp[r1][c1] = "Q";   // promoção para dama
+
+                    var nota = cpu_material(cp);
+
+                    // Se a peça movida fica atacada pelas brancas, desconta o valor dela
+                    var atacada = false;
+                    for (var a = 0; a < 8 && !atacada; a++) {
+                        for (var d = 0; d < 8 && !atacada; d++) {
+                            var q = cp[a][d];
+                            if (q != "" && q == string_lower(q)) {
+                                if (scr_mov_valido(cp, a, d, r1, c1)) atacada = true;
+                            }
+                        }
+                    }
+                    if (atacada) {
+                        nota -= tab[string_pos(string_lower(cp[r1][c1]), "pnbrqk") - 1];
+                    }
+
+                    nota += random(0.5);   // desempate aleatório
+
+                    // ----- Incentivos (ordem: mate > empate se perdendo > promoção/captura > xeque > roque) -----
+                    var em_x = scr_em_xeque(cp, true);   // brancas em xeque?
+
+                    // EP que o lance cria (para testar se as brancas têm lance)
+                    var novo_ep_r = -1;
+                    var novo_ep_c = -1;
+                    if (p == "P" && r1 - r0 == 2) {
+                        novo_ep_r = (r0 + r1) / 2;
+                        novo_ep_c = c1;
+                    }
+
+                    // Quantas peças brancas restam (afogamento só é plausível com poucas)
+                    var n_brancas = 0;
+                    for (var a2 = 0; a2 < 8; a2++) {
+                        for (var d2 = 0; d2 < 8; d2++) {
+                            var q2 = cp[a2][d2];
+                            if (q2 != "" && q2 == string_lower(q2)) n_brancas++;
+                        }
+                    }
+
+                    if (em_x) {
+                        nota += 0.4;                                    // xeque
+                        if (!scr_tem_lance(cp, true, novo_ep_r, novo_ep_c)) nota += 1000;   // xeque-mate
+                    } else {
+                        var empate = scr_material_insuficiente(cp);
+                        if (!empate && n_brancas <= 5) {
+                            empate = !scr_tem_lance(cp, true, novo_ep_r, novo_ep_c);        // afogamento
+                        }
+                        if (empate) {
+                            if (nota >= 1) nota -= 500;         // ganhando: evita empatar
+                            else if (nota <= -1) nota += 50;    // perdendo: procura empatar
+                        }
+                    }
+
+                    // Roque
+                    if (p == "K" && abs(c1 - c0) == 2) nota += 0.3;
+
+                    if (nota > melhor) {
+                        melhor = nota;
+                        b_r0 = r0; b_c0 = c0; b_r1 = r1; b_c1 = c1;
+                    }
+                }
+            }
+        }
+    }
+
+    cpu_espera = 30;
+    if (b_r0 != -1) executa_lance(b_r0, b_c0, b_r1, b_c1, true);
+};
+
+// Cria a primeira partida (precisa ser a ÚLTIMA linha do Criar)
+novo_jogo();
 ```
 
 Notas:
-- O comentário de `estado` no seu Criar ainda diz "0 a 3"; vale acrescentar "4 = aguardando promoção".
-- `ox = 16` e `oy = 8` centralizam o tabuleiro 128×128 na tela 160×144. `gpu_set_texfilter(false)` fica no **começo** do Criar.
-- `finaliza_lance` roda depois de qualquer lance: troca `turno_branco` (que passa a apontar para **quem joga agora**) e testa xeque/mate dessa cor.
-- `cor_escura = (80, 145, 80)`: o GameMaker multiplica a cor do quadro pelo `image_blend`, então `#306230 × (80,145,80)/255 ≈ #0F380F`. Se a borda sair com tom errado, ajuste esses 3 valores.
-- `retang` estica o quadro escuro (16×16) por `(largura/16, altura/16)`. Isso desenha pixels exatos, sem depender do `draw_rectangle`.
-- `calcula_marcas` roda uma vez ao selecionar uma peça; o `continue` pula a casa da própria peça. Não seria um lance legal de qualquer forma (o teste "nunca captura peça da própria cor" do `scr_mov_valido` já recusa), então é só um teste a menos.
-
----
+- `novo_jogo()` recria `board`, `mexeu`, `marcas` e zera `estado`, `ep`, `promo`, `rei`. Não mexe em `tela`, `modo_cpu` nem `tema`, então reiniciar mantém o modo e o tema.
+- `aplica_tema()` calcula `gb_claro`, `gb_escuro`, `gb_texto` e `cor_escura` multiplicando a cor-base do tile pela cor do tema (`temas_blend`). No Clássico (branco) os valores são os originais: `gb_claro = (155,188,15)`, `gb_escuro = (48,98,48)`, `gb_texto = (15,56,15)`, `cor_escura = (80,145,80)`.
+- `solido()` usa o `spr_pixel` (branco liso 16×16). `retang()`/`contorno()` continuam usando o quadro escuro do `spr_tiles` (cor das bordas).
+- `finaliza_lance` roda depois de qualquer lance: troca `turno_branco` (que passa a apontar para **quem joga agora**) e testa xeque/mate dessa cor. O teste de material insuficiente vem por último e sobrescreve o `estado`.
+- `executa_lance` **não valida**: quem chama (Etapa ou CPU) garante que o lance é legal. Com `_auto_dama = true` a promoção vira dama e fecha o lance na hora.
+- **CPU (`cpu_joga`):** joga sempre de pretas, 1 nível. Nota = saldo de material depois do lance (peão 1, cavalo/bispo 3, torre 5, dama 9) menos o valor da peça movida se ela ficar atacada, mais aleatoriedade (< 0,5). Bônus: xeque +0,4, **xeque-mate +1000**, roque +0,3. Empate (material ou afogamento): se a CPU está ganhando (nota ≥ 1) −500, se está perdendo (nota ≤ −1) +50. O teste de afogamento só roda com 5 ou menos peças brancas, para não pesar no HTML5.
+- Limites da CPU: só enxerga mate em 1 lance e ataques diretos à peça movida. Não vê peças próprias desprotegidas, nem ameaças do adversário a outras peças.
 
 ## 2. `obj_game`: evento Etapa
 
 ```gml
+// ===== MENU =====
+if (tela != 2) {
+    if (mouse_check_button_pressed(mb_left)) {
+        if (tela == 0) {
+            tela = 1;
+        }
+        else if (tela == 1) {
+            if (mouse_em(btn[0])) {
+                modo_cpu = false;
+                novo_jogo();
+                tela = 2;
+            }
+            else if (mouse_em(btn[1])) {
+                modo_cpu = true;
+                novo_jogo();
+                tela = 2;
+            }
+            else if (mouse_em(btn[2])) {
+                tela = 3;
+            }
+        }
+        else if (tela == 3) {
+            for (var k = 0; k < 3; k++) {
+                if (mouse_em(btn_tema[k])) {
+                    tema = k;
+                    aplica_tema();
+                }
+            }
+            if (mouse_em(btn_voltar)) tela = 1;
+        }
+    }
+    exit;
+}
+
+// ===== JOGO =====
+// Botões da partida (sempre ativos): R reinicia, M volta ao menu
 if (mouse_check_button_pressed(mb_left)) {
+    if (mouse_em(btn_jogo[0])) {
+        novo_jogo();
+        exit;
+    }
+    if (mouse_em(btn_jogo[1])) {
+        tela = 1;
+        exit;
+    }
+}
+
+// Vez da CPU (pretas)? Só vale com a partida em andamento (estado 0 ou 1)
+var vez_cpu = (modo_cpu && !turno_branco && (estado == 0 || estado == 1));
+
+if (vez_cpu) {
+    cpu_espera--;
+    if (cpu_espera <= 0) cpu_joga();
+}
+
+if (mouse_check_button_pressed(mb_left) && !vez_cpu) {
 
     // Aguardando escolha da promoção
     if (estado == 4) {
@@ -168,14 +467,21 @@ if (mouse_check_button_pressed(mb_left)) {
         exit;
     }
 
-    // Partida terminada: um clique reinicia
-    if (estado == 2 || estado == 3) {
-        game_restart();
+    // Partida terminada: um clique começa outra (mesmo modo)
+    if (estado == 2 || estado == 3 || estado == 5) {
+        novo_jogo();
         exit;
     }
 
     var c = floor((mouse_x - ox) / tam);
     var r = floor((mouse_y - oy) / tam);
+
+    // Tabuleiro virado (2 jogadores, vez das pretas): inverte o clique
+    var vir = (!modo_cpu && !turno_branco);
+    if (vir) {
+        r = 7 - r;
+        c = 7 - c;
+    }
 
     var dentro = (r >= 0 && r < 8 && c >= 0 && c < 8);
 
@@ -204,60 +510,14 @@ if (mouse_check_button_pressed(mb_left)) {
             sel_c = c;
             calcula_marcas();
         }
-        // Roque: rei anda 2 colunas na mesma linha
+        // Roque
         else if (string_lower(origem) == "k" && r == sel_r && abs(c - sel_c) == 2
                  && scr_roque_ok(board, turno_branco, sign(c - sel_c), mexeu)) {
-            var lado = sign(c - sel_c);
-            var col_torre = (lado == 1) ? 7 : 0;
-
-            board[r][c] = origem;
-            board[sel_r][sel_c] = "";
-            board[r][sel_c + lado] = board[r][col_torre];
-            board[r][col_torre] = "";
-
-            mexeu[r][sel_c] = true;
-            mexeu[r][c] = true;
-            mexeu[r][col_torre] = true;
-            mexeu[r][sel_c + lado] = true;
-
-            ep_r = -1;
-            ep_c = -1;
-            finaliza_lance();
+            executa_lance(sel_r, sel_c, r, c);
         }
+        // Lance normal
         else if (scr_lance_legal(board, sel_r, sel_c, r, c, ep_r, ep_c)) {
-            var eh_peao = (string_lower(origem) == "p");
-
-            // En passant
-            if (eh_peao && c != sel_c && destino == "") {
-                board[sel_r][c] = "";
-            }
-
-            // Executa o lance
-            board[r][c] = origem;
-            board[sel_r][sel_c] = "";
-
-            // Marca origem e destino como "já movidos" (para o roque)
-            mexeu[sel_r][sel_c] = true;
-            mexeu[r][c] = true;
-
-            // Novo alvo de en passant
-            ep_r = -1;
-            ep_c = -1;
-            if (eh_peao && abs(r - sel_r) == 2) {
-                ep_r = (r + sel_r) / 2;
-                ep_c = c;
-            }
-
-            // Promoção: espera o jogador escolher a peça
-            if ((origem == "p" && r == 0) || (origem == "P" && r == 7)) {
-                promo_r = r;
-                promo_c = c;
-                sel_r = -1;
-                sel_c = -1;
-                estado = 4;
-            } else {
-                finaliza_lance();
-            }
+            executa_lance(sel_r, sel_c, r, c);
         }
     }
 }
@@ -265,30 +525,93 @@ if (mouse_check_button_pressed(mb_left)) {
 
 Notas:
 - `mouse_x`/`mouse_y` são coordenadas da sala (funcionam com visor). `exit` encerra o evento.
+- O bloco do menu sai do evento (`exit`) enquanto `tela != 2`, então o jogo não roda por trás do menu.
+- Os botões **R** e **M** ficam antes da CPU e valem em qualquer estado (inclusive na vez da CPU e no fim de jogo). **M** só muda `tela = 1`: o tabuleiro fica guardado até um novo modo ser escolhido (`novo_jogo()`).
+- `vez_cpu` testa `estado == 0 || 1`: sem isso, no xeque-mate das brancas (quem fica sem lance são as pretas) o clique de reiniciar seria bloqueado.
+- **Rotação (`vir`):** só no modo 2 jogadores, na vez das pretas. Com 180°, linha e coluna viram `7 - r` e `7 - c`. O `dentro` continua certo depois da inversão. Durante a promoção o turno ainda não trocou, então a caixa aparece sem girar.
 - **Ordem dos `else if` importa:** cancelar/trocar seleção → roque → lance normal. O roque vem antes porque o rei andando 2 casas não passa em `scr_lance_legal`.
-- O en passant (remover o peão ao lado) precisa vir **antes** de `board[r][c] = origem`, enquanto `destino` ainda está vazio.
-- O novo `ep_r`/`ep_c` é calculado a cada lance normal, então só vale para o lance seguinte. O roque zera o `ep`.
-- Promoção: o jogo para no `estado = 4` **sem** trocar o turno. A escolha chama `finaliza_lance()`.
+- Todo lance (do jogador e da CPU) passa por `executa_lance`, que cuida de roque, en passant, `mexeu`, novo `ep` e promoção.
 - Os 4 quadrados de escolha da promoção estão em `x = 32, 56, 80, 104` (cada um 16×16, y de 68 a 83). Devem coincidir com o Desenhar.
-
----
 
 ## 3. `obj_game`: evento Desenhar
 
 ```gml
+// ===== MENU =====
+if (tela != 2) {
+    // Fundo: casa escura repetida (tingida pelo tema)
+    for (var yy = 0; yy < 9; yy++) {
+        for (var xx = 0; xx < 10; xx++) {
+            draw_sprite_ext(spr_tiles, 1, xx * 16, yy * 16, 1, 1, 0, tema_blend, 1);
+        }
+    }
+
+    // Logo centralizada (mais abaixo só no título)
+    var lx = floor((160 - sprite_get_width(spr_logo)) / 2);
+    draw_sprite(spr_logo, 0, lx, (tela == 0) ? 36 : 12);
+
+    draw_set_font(fnt_gb);
+    draw_set_halign(fa_center);
+    draw_set_valign(fa_middle);
+
+    if (tela == 0) {
+        var b_iniciar = [44, 95, 115, 112];
+        var sobre_i = mouse_em(b_iniciar);
+        solido(b_iniciar[0], b_iniciar[1], b_iniciar[2], b_iniciar[3], sobre_i ? gb_claro : gb_escuro);
+        draw_set_color(sobre_i ? gb_escuro : gb_claro);
+        draw_text((b_iniciar[0] + b_iniciar[2] + 1) / 2, (b_iniciar[1] + b_iniciar[3] + 1) / 2, "INICIAR");
+    }
+    else if (tela == 1) {
+        var nomes = ["2 JOGADORES", "VS CPU", "TEMAS"];
+        for (var k = 0; k < 3; k++) {
+            var b = btn[k];
+            var sobre_b = mouse_em(b);
+            solido(b[0], b[1], b[2], b[3], sobre_b ? gb_escuro : gb_claro);
+            draw_set_color(sobre_b ? gb_claro : gb_escuro);
+            draw_text((b[0] + b[2] + 1) / 2, (b[1] + b[3] + 1) / 2, nomes[k]);
+        }
+    }
+    else {
+        // Lista de temas (o atual leva um quadradinho à esquerda)
+        for (var t = 0; t < 3; t++) {
+            var bt = btn_tema[t];
+            var sobre_t = mouse_em(bt);
+            var cor_txt = sobre_t ? gb_claro : gb_escuro;
+            solido(bt[0], bt[1], bt[2], bt[3], sobre_t ? gb_escuro : gb_claro);
+            draw_set_color(cor_txt);
+            var cy = floor((bt[1] + bt[3] + 1) / 2);
+            draw_text((bt[0] + bt[2] + 1) / 2, cy, temas_nome[t]);
+            if (t == tema) solido(bt[0] + 5, cy - 2, bt[0] + 8, cy + 1, cor_txt);
+        }
+
+        // Voltar
+        var sobre_v = mouse_em(btn_voltar);
+        solido(btn_voltar[0], btn_voltar[1], btn_voltar[2], btn_voltar[3], sobre_v ? gb_escuro : gb_claro);
+        draw_set_color(sobre_v ? gb_claro : gb_escuro);
+        draw_text((btn_voltar[0] + btn_voltar[2] + 1) / 2, (btn_voltar[1] + btn_voltar[3] + 1) / 2, "VOLTAR");
+    }
+
+    draw_set_halign(fa_left);
+    draw_set_valign(fa_top);
+    draw_set_color(c_white);
+    exit;
+}
+
+// ===== JOGO =====
+var vir = (!modo_cpu && !turno_branco);   // tabuleiro virado? (2 jogadores, vez das pretas)
+
 for (var r = 0; r < 8; r++) {
     for (var c = 0; c < 8; c++) {
-        var px = ox + c * tam;
-        var py = oy + r * tam;
+        var px = ox + (vir ? 7 - c : c) * tam;
+        var py = oy + (vir ? 7 - r : r) * tam;
 
         // Casa clara ou escura
-        draw_sprite(spr_tiles, (r + c) mod 2, px, py);
+        draw_sprite_ext(spr_tiles, (r + c) mod 2, px, py, 1, 1, 0, tema_blend, 1);
 
         // Peça, se houver
         var p = board[r][c];
         if (p != "") {
             var quadro = string_pos(p, letras) - 1;
-            draw_sprite(spr_pieces, quadro, px, py);
+            draw_sprite_ext(spr_pieces, quadro, px, py, 1, 1, 0, tema_blend, 1);
         }
     }
 }
@@ -299,8 +622,8 @@ if (sel_r != -1) {
         for (var c = 0; c < 8; c++) {
             var m = marcas[r * 8 + c];
             if (m == 0) continue;
-            var mx = ox + c * tam;
-            var my = oy + r * tam;
+            var mx = ox + (vir ? 7 - c : c) * tam;
+            var my = oy + (vir ? 7 - r : r) * tam;
             if (m == 1) {
                 retang(mx + 6, my + 6, mx + 9, my + 9, cor_escura);
             } else {
@@ -315,36 +638,31 @@ if (sel_r != -1) {
 
 // Contorno na casa selecionada (1 px para dentro da casa)
 if (sel_r != -1) {
-    var sx = ox + sel_c * tam;
-    var sy = oy + sel_r * tam;
+    var sx = ox + (vir ? 7 - sel_c : sel_c) * tam;
+    var sy = oy + (vir ? 7 - sel_r : sel_r) * tam;
     contorno(sx + 1, sy + 1, sx + tam - 2, sy + tam - 2);
 }
 
-// Indicador de turno: contorno = brancas, cheio = pretas
-if (turno_branco) {
-    contorno(4, 68, 11, 75);
-} else {
-    retang(4, 68, 11, 75, cor_escura);
-}
+// Indicador de turno: bloco claro = brancas, bloco escuro = pretas
+solido(4, 68, 11, 75, turno_branco ? gb_claro : gb_escuro);
 
 // Rei em xeque: contorno duplo
 if (rei_r != -1) {
-    var kx = ox + rei_c * tam;
-    var ky = oy + rei_r * tam;
+    var kx = ox + (vir ? 7 - rei_c : rei_c) * tam;
+    var ky = oy + (vir ? 7 - rei_r : rei_r) * tam;
     contorno(kx, ky, kx + tam - 1, ky + tam - 1);
     contorno(kx + 1, ky + 1, kx + tam - 2, ky + tam - 2);
 }
 
-// Fim de jogo: caixa com mensagem (estados 2 e 3)
-if (estado == 2 || estado == 3) {
-    // Fundo (miolo) e depois a borda por cima
-    draw_set_color(make_color_rgb(155, 188, 15));
+// Fim de jogo: caixa com mensagem (estados 2, 3 e 5)
+if (estado == 2 || estado == 3 || estado == 5) {
+    draw_set_color(gb_claro);
     draw_rectangle(25, 57, 135, 88, false);
     draw_set_color(c_white);
     contorno(24, 56, 135, 88);
 
     draw_set_font(fnt_gb);
-    draw_set_color(make_color_rgb(15, 56, 15));
+    draw_set_color(gb_texto);
     draw_set_valign(fa_middle);
 
     if (estado == 2) {
@@ -354,15 +672,18 @@ if (estado == 2 || estado == 3) {
         // Segunda linha: duas palavras com folga ajustável no lugar do espaço
         var pal1 = turno_branco ? "PRETAS" : "BRANCAS";
         var pal2 = "VENCEM";
-        var folga = 4;   // pixels entre as palavras (diminua se ainda cortar)
+        var folga = 4;
         var larg = string_width(pal1) + folga + string_width(pal2);
         var xi = floor(80 - larg / 2);
         draw_set_halign(fa_left);
         draw_text(xi, 78, pal1);
         draw_text(xi + string_width(pal1) + folga, 78, pal2);
-    } else {
+    } else if (estado == 3) {
         draw_set_halign(fa_center);
         draw_text(80, 72, "AFOGAMENTO");
+    } else {
+        draw_set_halign(fa_center);
+        draw_text(80, 72, "EMPATE");
     }
 
     draw_set_halign(fa_left);
@@ -373,13 +694,13 @@ if (estado == 2 || estado == 3) {
 if (estado == 4) {
     var opcoes = turno_branco ? ["q", "r", "b", "n"] : ["Q", "R", "B", "N"];
 
-    draw_set_color(make_color_rgb(155, 188, 15));
+    draw_set_color(gb_claro);
     draw_rectangle(25, 53, 135, 92, false);
     draw_set_color(c_white);
     contorno(24, 52, 135, 92);
 
     draw_set_font(fnt_gb);
-    draw_set_color(make_color_rgb(15, 56, 15));
+    draw_set_color(gb_texto);
     draw_set_halign(fa_center);
     draw_set_valign(fa_middle);
     draw_text(80, 59, "PROMOVER");
@@ -388,23 +709,38 @@ if (estado == 4) {
     draw_set_color(c_white);
 
     for (var i = 0; i < 4; i++) {
-        var sx = 32 + i * 24;
-        contorno(sx - 1, 67, sx + 16, 84);
-        draw_sprite(spr_pieces, string_pos(opcoes[i], letras) - 1, sx, 68);
+        var sx2 = 32 + i * 24;
+        contorno(sx2 - 1, 67, sx2 + 16, 84);
+        draw_sprite_ext(spr_pieces, string_pos(opcoes[i], letras) - 1, sx2, 68, 1, 1, 0, tema_blend, 1);
     }
 }
+
+// Botões da partida: R = reiniciar, M = voltar ao menu
+draw_set_font(fnt_gb);
+draw_set_halign(fa_center);
+draw_set_valign(fa_middle);
+var letras_btn = ["R", "M"];
+for (var k2 = 0; k2 < 2; k2++) {
+    var bj = btn_jogo[k2];
+    var sobre_j = mouse_em(bj);
+    solido(bj[0], bj[1], bj[2], bj[3], sobre_j ? gb_escuro : gb_claro);
+    draw_set_color(sobre_j ? gb_claro : gb_escuro);
+    draw_text((bj[0] + bj[2] + 1) / 2, (bj[1] + bj[3] + 1) / 2, letras_btn[k2]);
+}
+draw_set_halign(fa_left);
+draw_set_valign(fa_top);
 
 draw_set_color(c_white);
 ```
 
 Notas:
+- **Menu:** fundo = quadro escuro do `spr_tiles` repetido (tingido pelo tema); logo = `spr_logo` (não tingida, é arte do autor). Botões = `solido()`: claro normal, **invertido** (fundo escuro, texto claro) sob o mouse. O INICIAR é o contrário (escuro normal, claro sob o mouse). Na lista de temas o tema atual leva um quadradinho de 4×4 à esquerda do nome.
+- **Rotação (`vir`):** só afeta **onde se desenha**. O `board` não muda. Giro de 180° mantém a cor das casas, então `(r + c) mod 2` continua valendo com `r`/`c` do tabuleiro.
 - `string_pos(p, letras) - 1` converte a letra em quadro do sprite (`string_pos` diferencia maiúscula de minúscula e conta a partir de 1).
 - Quem está sem lance perdeu: no xeque-mate, se `turno_branco` é `true`, as pretas vencem.
 - Os **miolos** das caixas usam `draw_rectangle(..., false)` 1 px para dentro (25, 57 em vez de 24, 56), e a borda de `contorno` cobre o resto. Assim não depende do `x2`/`y2` do `draw_rectangle`.
 - Se o texto de fim de jogo cortar: diminuir `folga`, reduzir `fnt_gb`, ou alargar só essa caixa (ex.: miolo `(9, 57, 151, 88)` e `contorno(8, 56, 151, 88)`).
-- Dependência de `fnt_gb`: se a fonte for apagada, apague também os `draw_set_font(fnt_gb);`.
-
----
+- Dependência de `fnt_gb`, `spr_pixel` e `spr_logo`: se algum for apagado ou renomeado, o Desenhar dá erro.
 
 ## 4. Script `scr_mov_valido`
 
@@ -623,7 +959,33 @@ Como funciona: o rei fica na coluna 4 e a torre na 7 (curto) ou 0 (longo). `_mex
 
 ---
 
-## 10. Mobile: `mobile.css` e `index.html` (Arquivos Incluídos)
+## 10. Script `scr_material_insuficiente`
+
+```gml
+function scr_material_insuficiente(_b) {
+    var menores = 0;   // quantos bispos/cavalos existem no tabuleiro
+
+    for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+            var p = _b[r][c];
+            if (p == "") continue;
+
+            var t = string_lower(p);
+            if (t == "k") continue;                   // reis não contam
+            if (t == "n" || t == "b") menores++;      // peça menor
+            else return false;                        // peão, torre ou dama: ainda dá mate
+        }
+    }
+
+    return (menores <= 1);
+}
+```
+
+`true` se só restam reis, ou reis + **uma** peça menor (bispo ou cavalo, de qualquer lado). Chamado no fim de `finaliza_lance()` (define `estado = 5`) e pela CPU para evitar/buscar empate. **Não cobre** bispo contra bispo de mesma cor nem dois cavalos contra rei (não dão empate automático).
+
+---
+
+## 11. Mobile: `mobile.css` e `index.html` (Arquivos Incluídos)
 
 Os dois ficam em `datafiles/` do projeto GameMaker, então o export os copia para `html5game/`. A ideia é não precisar editar nada à mão a cada export. **Status: exibição no mobile confirmada pelo autor.**
 
@@ -669,7 +1031,7 @@ Notas:
 
 ---
 
-## 11. Configurações fora do código
+## 12. Configurações fora do código
 
 | Onde | Configuração |
 |---|---|
@@ -677,18 +1039,35 @@ Notas:
 | Opções do Jogo → HTML5 → Gráficos | Desmarcar *Interpolar cores entre pixels* |
 | `fnt_gb` | Suavização desligada; tamanho ~9 a 10 (ajustado pelo autor) |
 | `spr_tiles`, `spr_pieces` | 16×16; origem Superior Esquerdo |
-| Arquivos Incluídos (`datafiles/`) | `mobile.css` e `index.html` (ver seção 10) |
+| `spr_pixel` | 16×16; origem Superior Esquerdo; **branco puro opaco, sem textura**. Base do `solido()` |
+| `spr_logo` | Origem Superior Esquerdo; até 160 px de largura e ~38 px de altura (os botões do menu começam em y = 54 e a logo fica em y = 12 na tela de modo; no título fica em y = 36). Arte do autor, não é tingida pelo tema |
+| Arquivos Incluídos (`datafiles/`) | `mobile.css` e `index.html` (ver seção 11) |
 
 ---
 
-## 12. Como estender (receitas curtas)
+## 13. Como estender (receitas curtas)
 
 **Trocar a ordem/arte das peças:** mexer só no sprite e/ou na string `letras`.
 
-**Empate por material insuficiente:** criar `scr_material_insuficiente(_b)` que devolve `true` se só restam reis, rei+bispo/cavalo contra rei, etc. Chamar em `finaliza_lance()` e, se `true`, definir `estado = 3` (ou um estado novo com outra mensagem).
+**Novo tema:** acrescentar uma cor em `temas_blend` e um nome em `temas_nome`, e um botão em `btn_tema` (e ajustar o `for (var t = 0; t < 3; ...)` no Desenhar e o `for (var k = 0; k < 3; ...)` na tela 3 do Etapa). O tema só **tinge** (multiplica) os sprites; como o azul das cores-base é quase zero, não dá para fazer roxo ou cinza verdadeiro. Isso exigiria sprites separados por tema ou um shader (a avaliar no HTML5).
 
-**Repetição e 50 lances:** precisam de histórico. Guardar uma string/array por posição (tabuleiro + turno + `ep` + direitos de roque) e um contador de lances sem captura nem movimento de peão, ambos atualizados no Etapa e conferidos em `finaliza_lance()`.
+**Empate por repetição e 50 lances:** precisam de histórico. Guardar uma string/array por posição (tabuleiro + turno + `ep` + direitos de roque) e um contador de lances sem captura nem movimento de peão, ambos atualizados em `executa_lance` e conferidos em `finaliza_lance()` (que já define `estado = 5` para empates).
 
-**CPU:** gerar todos os lances com `scr_lance_legal` (e `scr_roque_ok` para o rei), avaliar por material e escolher o melhor com 1 nível de profundidade. Atenção ao desempenho: `scr_lance_legal` copia o tabuleiro a cada chamada. O roque e a promoção precisam ser tratados ao executar o lance escolhido.
+**CPU jogando de brancas ou escolha de cor:** `cpu_joga` e o `vez_cpu` do Etapa assumem a CPU de pretas. Para a CPU de brancas, generalizar `cpu_material` (sinal), os testes de cor em `cpu_joga`, e o `vir` (não girar nunca contra CPU já é o caso).
 
-**Rotação do tabuleiro:** inverter `r` ao converter clique e ao desenhar quando `turno_branco` for `false` (cuidado com os `contorno`/`retang` das marcas, que usam `r`/`c` do tabuleiro).
+**Modo difícil da CPU:** ver seção 14.
+
+---
+
+## 14. Ideias para um modo difícil da CPU (não implementado)
+
+Estas são **ideias**, nenhuma testada. A CPU atual é de 1 nível (seção 1).
+
+1. **Peça desprotegida:** depois de simular o lance, verificar se alguma peça **própria** (não só a movida) ficou atacada sem defesa, e descontar o valor dela. Para saber se uma casa está defendida, simular a captura e ver se a outra cor consegue recapturar (`scr_mov_valido`).
+2. **Ameaças do adversário:** pontuar lances que **resolvem** uma peça atacada do tabuleiro atual (fugir, defender ou capturar o atacante), e lances que **ameaçam** peças desprotegidas do adversário.
+3. **Busca de 2 níveis (minimax):** para cada lance da CPU, simular a melhor resposta das brancas pelo mesmo critério de material, e escolher o lance cuja pior resposta é melhor. Custo: ~30 lances × ~30 respostas × cópia de tabuleiro × `scr_lance_legal`. Pode exigir **quebrar o cálculo em vários quadros** (por exemplo, avaliar algumas peças por `Etapa`) para não travar o navegador.
+4. **Avaliação posicional:** tabelas de valor por casa (peões avançados, cavalos no centro, rei protegido no meio-jogo), mobilidade (quantos lances legais) e bônus de dama/torres em colunas abertas.
+5. **Evitar repetição** quando estiver ganhando (depende do histórico de posições da seção 13).
+6. **Abertura:** pequena lista de lances de abertura em vez de aleatório.
+7. **Níveis de dificuldade** no menu: fácil (aleatório com preferência por capturas), médio (atual), difícil (itens acima).
+8. **Biblioteca externa (hipótese, não verificada):** pesquisar se existe algum motor de xadrez em JavaScript (por exemplo, algo na linha do Stockfish.js) que possa ser chamado pelo GameMaker HTML5 por extensão ou arquivo JS incluído, e como trocar mensagens (notação FEN/UCI). Precisaria converter o `board` para FEN e o lance recebido para `(r0, c0, r1, c1)`, e confirmar licença e funcionamento no export. Também verificar se existe alguma biblioteca de xadrez em GML na comunidade/Marketplace do GameMaker compatível com a versão LTS usada. **Nada disso foi pesquisado ainda.**

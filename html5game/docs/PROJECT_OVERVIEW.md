@@ -16,10 +16,10 @@
 
 ## 2. Restrições de projeto
 
-- Desenvolvimento em **3 sessões de 1 hora cada** (2 concluídas). O escopo deve ser mantido pequeno.
+- Desenvolvimento em **3 sessões de 1 hora cada** (3 concluídas; plano encerrado). O escopo deve ser mantido pequeno.
 - O autor é **iniciante em GameMaker/GML**. Soluções devem ser simples e explicadas.
 - Tudo deve ser **compatível com HTML5**. Evitar `file_*`, `shader_*`, `os_*` e qualquer função que não funcione na exportação web.
-- **No HTML5, `draw_rectangle` não é confiável para pixels exatos** (no navegador do autor ele não pintou `x2`/`y2` quando preenchido). Para bordas, quadrados e marcas usar `retang()` e `contorno()` do `obj_game`.
+- **No HTML5, `draw_rectangle` não é confiável para pixels exatos** (no navegador do autor ele não pintou `x2`/`y2` quando preenchido). Para bordas e marcas usar `retang()` e `contorno()` do `obj_game`; para blocos de cor sólida usar `solido()` (o `spr_tiles` tem textura, então não serve de preenchimento).
 - Não inventar funções do GameMaker. Em dúvida, usar apenas funções conhecidas e documentadas.
 
 ## 3. Prioridades
@@ -30,23 +30,27 @@
 | **MED** | CPU (engine de xadrez), temas visuais, música |
 | **MIN** | Efeito CRT, animações, multiplayer online |
 
-## 4. Funcionalidades atuais (fim da Sessão 2)
+## 4. Funcionalidades atuais (fim da Sessão 3)
 
+- **Menu:** título → escolha de modo (**2 JOGADORES**, **VS CPU**, **TEMAS**) → partida. Logo em sprite (`spr_logo`).
+- **Temas** (Clássico, Âmbar, Noite) escolhidos numa lista no menu, com botão VOLTAR
 - Tabuleiro 8×8 com casas claras/escuras e peças na posição inicial (arte final do autor)
 - Seleção por clique (contorno na casa) e movimento por segundo clique
 - **Marcação das casas possíveis** da peça selecionada (ponto = lance, cantinhos = captura)
 - Regras de movimento de todas as peças
-- Alternância de turnos (brancas começam)
+- Alternância de turnos (brancas começam), indicador de turno em bloco sólido (claro = brancas, escuro = pretas)
 - Xeque (rei ganha contorno duplo), xeque-mate e afogamento
+- **Empate por material insuficiente** (só reis, ou reis + um bispo/cavalo)
 - Lances que deixariam o próprio rei em xeque são **recusados**
-- **Roque** (curto e longo) com todas as condições
-- **En passant**
-- **Promoção com escolha** da peça (dama, torre, bispo ou cavalo)
-- Texto de fim de jogo e reinício com um clique
+- **Roque** (curto e longo), **en passant** e **promoção com escolha** da peça
+- **CPU** (pretas), 1 nível: material, peça atacada, xeque, xeque-mate em 1, roque e regras de empate
+- **Rotação do tabuleiro** no modo 2 jogadores (gira 180° a cada lance)
+- **Botões R (reiniciar) e M (voltar ao menu)** durante a partida
+- Texto de fim de jogo e reinício com um clique (no mesmo modo e tema)
 - Tela ampliada 4× sem borrado
-- Exibição no mobile ajustada via `datafiles/mobile.css` (confirmada pelo autor)
+- Exibição no mobile ajustada via `datafiles/mobile.css` (confirmada pelo autor na Sessão 2; **não reconferida** depois dos botões novos)
 
-Não implementado: empates por repetição/50 lances/material insuficiente, rotação do tabuleiro, CPU, música, sons, temas, menu, CRT, animações. Ver `TODO.md`.
+Não implementado: empate por repetição e 50 lances, música, sons, CRT, animações, CPU em dificuldades e modo difícil, texto da vez. Ver `TODO.md`. **A Sessão 3 não incluiu novo export nem a regressão completa**; fazer antes de publicar.
 
 ## 5. Estética
 
@@ -60,7 +64,7 @@ Paleta Game Boy de 5 tons:
 | Verde Claro | `#8BAC0F` | `(139, 172, 15)` |
 | Verde muito claro | `#9BBC0F` | `(155, 188, 15)` |
 
-Observação: as bordas desenhadas por `retang()`/`contorno()` usam `cor_escura = make_color_rgb(80, 145, 80)` aplicada sobre o quadro escuro (`#306230`) do `spr_tiles`, o que resulta em `#0F380F`. Os textos usam `(15, 56, 15)` direto.
+Os temas só **tingem** os sprites (`image_blend`); as cores sólidas (`gb_claro`, `gb_escuro`, `gb_texto`) e a cor das bordas são recalculadas por `aplica_tema()`. No tema Clássico os valores são os da tabela. Observação: as bordas desenhadas por `retang()`/`contorno()` usam `cor_escura = make_color_rgb(80, 145, 80)` aplicada sobre o quadro escuro (`#306230`) do `spr_tiles`, o que resulta em `#0F380F`. Os textos usam `(15, 56, 15)` direto.
 
 ## 6. Guia para IAs que forem colaborar
 
