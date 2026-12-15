@@ -1,14 +1,40 @@
-# GBChess
+<p align="center">
+  <img src="html5game/logo-banner.png" alt="GBChess Logo" width="600" />
+</p>
 
-Um jogo de xadrez simples com visual inspirado no **Game Boy clássico**, feito no **GameMaker** (GML) e exportado para **HTML5** para rodar direto no navegador.
+<p align="center">
+Um jogo de xadrez simples com visual inspirado no <b>Game Boy clássico</b>, feito no <b>GameMaker</b> (GML) e exportado para <b>HTML5</b> para rodar direto no navegador.
+</p>
 
-**[▶ Jogar no navegador](https://otavioggm.github.io/GBChess/)** · funciona também no celular
+<p align="center">
+  <img src="https://img.shields.io/badge/-GameMaker-306230" alt="GameMaker">
+  <img src="https://img.shields.io/badge/-GML-8BAC0F" alt="GML">
+  <img src="https://img.shields.io/badge/-HTML5-306230" alt="HTML5">
+</p>
+
+<p align="center">
+  <a href="html5game/docs/README.en.md">
+    <img src="https://img.shields.io/badge/-🌐_Read_in_English-000000?style=for-the-badge" alt="Read in english"/>
+  </a>
+</p>
+
+
+<p align="center">
+   <img width="298" height="267" alt="gif3_GBChess" src="https://github.com/user-attachments/assets/8401478c-4696-4946-a002-6c93d989f7f4" />
+</p>
+
+<p align="center">
+  <a href="https://otavioggm.github.io/GBChess/">
+    <img src="https://img.shields.io/badge/-▶_Jogar_no_navegador-000000?style=for-the-badge" alt="Jogar no navegador · Suporte mobile" height="48"/>
+  </a>
+</p>
+
 
 ---
 
 ## Sobre o projeto
 
-O GBChess é um **desafio de aprendizado**: construir um jogo de xadrez completo em apenas **3 sessões de 1 hora cada**, sem experiência prévia em GameMaker/GML. O foco não é produzir um jogo completo, e sim aprender fazendo: tabuleiro, regras, interface, um adversário de computador e a publicação na web, tudo dentro de um curto período de tempo.
+O GBChess é um **desafio de aprendizado**: construir um jogo de xadrez completo em apenas **3 sessões de 1 hora cada**, com quase nenhuma experiência prévia em GameMaker/GML. O foco não é produzir um jogo completo, e sim aprender fazendo: tabuleiro, regras, interface, um adversário de computador e a publicação na web, tudo dentro de um curto período de tempo.
 O desafio foi concluído. O jogo é **jogável do início ao fim** (dois jogadores ou contra a CPU), com as regras principais do xadrez implementadas, e tem **margem para crescer**: uma versão futura, o **GBChess+**, poderia ser a versão finalizada do jogo (veja [Roadmap](#roadmap-gbchess)).
 
 | | |
